@@ -6,7 +6,6 @@ FROM docker.juspay.io/juspaydotin/hyperswitch-router@sha256:4d303cce107049653d12
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends bash curl postgresql-client && rm -rf /var/lib/apt/lists/*
 COPY --from=source /upstream/config /local/config
-COPY --from=source /upstream/files /local/bin/files
 COPY --from=source /upstream/migrations /migrations
 COPY --from=source /upstream/scripts/seed_superposition.sh /seed_superposition.sh
 COPY infra/migrate-engine.sh /migrate-engine.sh
