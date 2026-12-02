@@ -8,6 +8,7 @@ Verification ran on Windows with Docker Desktop's Linux engine. The test wallet 
 | PostgreSQL and Redis bring-up | TESTED | Wallet and engine containers started. Wallet Prisma migration applied |
 | Hyperswitch migrations | TESTED | Upstream migration job completed with exit code 0 after fixing Windows startup issues |
 | Supabase migrations | TESTED | Verified TLS to the Supavisor session pooler. Read back two completed Prisma migrations in `veilcard`, 565 Hyperswitch migrations in `veilcard_engine`, and zero invalid engine indexes. Supabase's `anon` and `authenticated` roles have no usage privilege on either schema |
+| Supabase-backed Hyperswitch | TESTED | Ran the Railway engine image locally against the Supavisor session pooler and local Superposition and Redis. Router health returned HTTP 200, and Fauxpay test payment and refund both succeeded |
 | Hyperswitch Core and Fauxpay | TESTED | Pinned v1.131.0 router returned HTTP 200. Merchant and connector initialization succeeded. A synthetic USD payment and refund both returned `succeeded` in the direct router smoke test |
 | Wallet HTTPS | TESTED | Caddy returned HTTP 200 for the wallet shell and API health in the local verification environment |
 | Anonymous API access | TESTED | Caddy returned HTTP 401 for an unauthenticated request to `/api/state` |
