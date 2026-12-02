@@ -7,7 +7,8 @@ case "${HYPER_SEED_MODE:-local}" in
   file)
     awk '/^sanitize_seed\(\) \{/ {copy=1} copy {print} copy && /^}$/ {exit}' /tmp/upstream-seed.sh > /tmp/sanitize-seed.sh
     test -s /tmp/sanitize-seed.sh
-    printf '\nsanitize_seed\n' >> /tmp/sanitize-seed.sh
+    # The pinned baseline assigns position 21 to both this dimension and flow_name.
+    printf '\nsanitize_seed | sed '\''s/^merchant_connector_id = { position = 21,/merchant_connector_id = { position = 22,/'\''\n' >> /tmp/sanitize-seed.sh
     exec bash /tmp/sanitize-seed.sh
     ;;
   local) ;;

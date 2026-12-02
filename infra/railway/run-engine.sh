@@ -19,6 +19,6 @@ for attempt in $(seq 1 40); do
 done
 test "$(psql -XAtc 'SELECT current_schema()')" = "$schema"
 sh /migrate-engine.sh
-export ROUTER__SUPERPOSITION__ENDPOINT=http://127.0.0.1:1
+export ROUTER__SUPERPOSITION__ENDPOINT="${ROUTER__SUPERPOSITION__ENDPOINT:?Set the private Superposition URL}"
 export ROUTER__SUPERPOSITION__BACKUP_FILE_PATH=/local/config/superposition_local.toml
 exec /local/bin/router -f /local/config/docker_compose.toml

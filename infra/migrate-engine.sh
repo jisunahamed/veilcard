@@ -4,7 +4,12 @@ test -n "$(find /migrations -name up.sql -print -quit)"
 script=$(mktemp)
 trap 'rm -f "$script"' EXIT
 cat > "$script" <<'SQL'
-SELECT pg_advisory_lock(hashtextextended('veilcard-engine-migrations:' || current_schema(), 0));
+SELECT pg_try_advisory_lock(hashtextextended('veilcard-engine-migrations:' || current_schema(), 0)) AS migration_lock
+\gset
+\if :migration_lock
+\else
+DO $$ BEGIN RAISE EXCEPTION 'Another Hyperswitch schema migration is running'; END $$;
+\endif
 CREATE TABLE IF NOT EXISTS __diesel_schema_migrations (
   version varchar(50) PRIMARY KEY NOT NULL,
   run_on timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP

@@ -13,6 +13,7 @@ Configure VeilCard's Railway service variables with the wallet role's connection
 | VeilCard | `DATABASE_URL` with `schema=veilcard` and an appropriate `connection_limit`. Set `SUPABASE_DB_CA_PEM` to the Supabase database CA certificate |
 | Hyperswitch | `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `SUPABASE_DB_CA_PEM` and `HYPER_DATABASE_SCHEMA=veilcard_engine` |
 | Hyperswitch router | Set the `HOST`, `PORT`, `USERNAME`, `PASSWORD` and `DBNAME` fields in each `ROUTER__MASTER_DATABASE__*`, `ROUTER__REPLICA_DATABASE__*`, `ROUTER__ACCOUNTS_DATABASE__*` and `ROUTER__GLOBAL_DATABASE__*` group |
+| Hyperswitch configuration | Set `ROUTER__SUPERPOSITION__ENDPOINT` to the private Superposition service URL. Router v1.131 requires its experiments API at startup even when file-backed configuration is available |
 
 VeilCard's container applies Prisma migrations. Hyperswitch applies the pinned upstream migrations plus the payment callback policy. Each process starts after its migration succeeds. Back up any existing application data before a cutover. Keep the existing encryption keys if moving encrypted wallet data.
 
