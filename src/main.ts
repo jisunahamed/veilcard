@@ -186,15 +186,19 @@ class PaymentController {
   @Get("transactions/:id")
   transaction(@Param("id") id: string) { return payments.get(parse(paymentId, id)); }
 
-  @Post("transactions/:id/:operation") @HttpCode(200)
-  transition(@Param("id") id: string, @Param("operation") operation: string) {
-    return payments.transition(parse(paymentId, id), parse(z.enum(["capture", "cancel", "reconcile"]), operation));
-  }
-
   @Post("transactions/:id/refunds")
   refund(@Param("id") id: string, @Body() raw: unknown, @Headers("idempotency-key") requestKey: string) {
     return payments.refund(parse(paymentId, id), parse(z.strictObject({ amount }), raw).amount, parse(key, requestKey));
   }
+
+  @Post("transactions/:id/capture") @HttpCode(200)
+  capture(@Param("id") id: string) { return payments.transition(parse(paymentId, id), "capture"); }
+
+  @Post("transactions/:id/cancel") @HttpCode(200)
+  cancel(@Param("id") id: string) { return payments.transition(parse(paymentId, id), "cancel"); }
+
+  @Post("transactions/:id/reconcile") @HttpCode(200)
+  reconcile(@Param("id") id: string) { return payments.transition(parse(paymentId, id), "reconcile"); }
 
   @Post("refunds/:id/reconcile") @HttpCode(200)
   reconcileRefund(@Param("id") id: string) { return payments.reconcileRefund(parse(refundId, id)); }

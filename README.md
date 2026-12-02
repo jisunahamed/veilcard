@@ -57,5 +57,6 @@ Run Playwright against a disposable deployment before any owner enrollment. Inst
 - [API and request examples](docs/api.md)
 - [Security report](docs/security.md)
 - [Backup and recovery](docs/backup.md)
+- [Railway with Supabase PostgreSQL](docs/railway-supabase.md)
 - [Upstream versions and connector compatibility](docs/upstream.md)
 - [Test execution report](docs/tests.md)
