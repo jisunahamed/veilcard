@@ -10,6 +10,7 @@ Verification ran on Windows with Docker Desktop's Linux engine. The test wallet 
 | Hyperswitch Core and Fauxpay | TESTED | Pinned v1.131.0 router returned HTTP 200. Merchant and connector initialization succeeded. A synthetic USD payment and refund both returned `succeeded` in the direct router smoke test |
 | Wallet HTTPS | TESTED | Caddy returned HTTP 200 for the wallet shell and API health in the local verification environment |
 | Anonymous API access | TESTED | Caddy returned HTTP 401 for an unauthenticated request to `/api/state` |
+| Browser and API checkout | TESTED | After correcting the refund route, Playwright passed the complete local scenario in 29 seconds. It verified owner enrollment and revocation, funding isolation, two independent cards, a successful checkout and refund, a real Fauxpay decline, frozen and expired cards, limit and merchant restrictions, concurrent admission, idempotency and subscription billing |
 | Wallet backup and restore | TESTED | Encrypted dump restored into a fresh database. The original Prisma migration name could be queried from the restored database |
 | Timeout recovery and reconciliation | TESTED | Test dropped the response after Fauxpay reported success. The wallet held the single-use card, reused the payment ID, retrieved the original result and consumed the card without sending another confirmation |
 | Secure standalone vault and encryption service | BLOCKED | External service wiring and validation remain open |
