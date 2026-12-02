@@ -1,0 +1,48 @@
+{
+  "name": "veilcard",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "dev:api": "tsx --env-file=.env.local ./src/main.ts",
+    "build": "next build",
+    "build:api": "tsc -p tsconfig.api.json",
+    "start": "next start",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.2.6",
+    "@nestjs/common": "11.2.12",
+    "@nestjs/core": "11.2.12",
+    "@nestjs/platform-express": "11.2.12",
+    "@nestjs/swagger": "11.4.8",
+    "@node-rs/argon2": "2.0.2",
+    "@prisma/client": "6.19.2",
+    "@radix-ui/react-slot": "1.2.4",
+    "class-variance-authority": "0.7.1",
+    "ioredis": "5.9.2",
+    "lucide-react": "0.563.0",
+    "next": "16.4.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@tailwindcss/postcss": "4.1.18",
+    "@types/express": "5.0.6",
+    "@types/node": "24.10.9",
+    "@types/react": "19.2.10",
+    "@types/react-dom": "19.2.3",
+    "prisma": "6.19.2",
+    "tailwindcss": "4.1.18",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

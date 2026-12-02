@@ -1,0 +1,240 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CardKind {
+  PERMANENT
+  DISPOSABLE
+  SINGLE_USE
+  SUBSCRIPTION
+  MERCHANT_SPECIFIC
+  TEMPORARY
+  BUDGET_RESTRICTED
+}
+
+enum CardStatus {
+  ACTIVE
+  FROZEN
+  CONSUMED
+}
+
+enum PaymentStatus {
+  SUBMITTING
+  AUTHENTICATION_REQUIRED
+  AUTHORIZED
+  CAPTURED
+  DECLINED
+  CANCELLED
+  REVERSED
+  PENDING
+  UNKNOWN
+  REJECTED
+}
+
+enum RefundStatus {
+  SUBMITTING
+  PENDING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+}
+
+model Owner {
+  id          Int       @id
+  password    String
+  totpSecret  String
+  lastTotp    BigInt    @default(-1)
+  createdAt   DateTime  @default(now())
+  sessions    Session[]
+}
+
+model Session {
+  id        String   @id
+  ownerId   Int
+  owner     Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([expiresAt])
+}
+
+model NetworkProfile {
+  id           String          @id
+  label        String
+  online       Boolean
+  domestic     Boolean
+  international Boolean
+  recurring    Boolean
+  currencies   String[]
+  auth         String
+  categories   String[]
+  verified     Boolean         @default(false)
+  funding      FundingSource[]
+}
+
+model FundingSource {
+  id          String                   @id @default(uuid())
+  name        String
+  holder      String
+  last4       String
+  cardType    String
+  month       Int
+  year        Int
+  networkId   String
+  network     NetworkProfile           @relation(fields: [networkId], references: [id])
+  currencies  String[]
+  providerRef String
+  enabled     Boolean                  @default(true)
+  createdAt   DateTime                 @default(now())
+  cards       VirtualPaymentIdentity[]
+  payments    PaymentRequest[]
+  defaults    ApplicationSettings[]
+}
+
+model ApplicationSettings {
+  id               Int     @id
+  defaultFundingId String?
+  defaultFunding   FundingSource? @relation(fields: [defaultFundingId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "ApplicationSettings_default_funding_fkey")
+}
+
+model VirtualPaymentIdentity {
+  id          String         @id @default(uuid())
+  token       String         @unique
+  name        String
+  color       String
+  kind        CardKind
+  status      CardStatus     @default(ACTIVE)
+  expiresAt   DateTime?
+  createdAt   DateTime       @default(now())
+  fundingId   String
+  funding     FundingSource  @relation(fields: [fundingId], references: [id])
+  policy      SpendingPolicy?
+  payments    PaymentRequest[]
+  subscriptions Subscription[]
+  @@index([fundingId])
+}
+
+model SpendingPolicy {
+  cardId       String   @id
+  card         VirtualPaymentIdentity @relation(fields: [cardId], references: [id])
+  perPayment   Int?
+  daily        Int?
+  weekly       Int?
+  monthly      Int?
+  lifetime     Int?
+  count        Int?
+  currencies   String[]
+  merchants    String[]
+  categories   String[]
+  recurring    Boolean
+  freezeOnLimit Boolean
+}
+
+model MerchantProfile {
+  id          String     @id
+  name        String
+  category    String
+  payments    PaymentRequest[]
+  subscriptions Subscription[]
+}
+
+model PaymentRequest {
+  id             String            @id
+  idempotencyKey String            @unique
+  fingerprint    String
+  cardId         String
+  card           VirtualPaymentIdentity @relation(fields: [cardId], references: [id])
+  fundingId      String
+  funding        FundingSource     @relation(fields: [fundingId], references: [id])
+  merchantId     String
+  merchant       MerchantProfile   @relation(fields: [merchantId], references: [id])
+  amount         Int
+  currency       String
+  recurring      Boolean
+  status         PaymentStatus
+  providerStatus String?
+  providerKnown  Boolean           @default(false)
+  action         Json?
+  pendingAction  String?
+  reason         String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  authorization  Authorization?
+  events         Transaction[]
+  refunds        Refund[]
+  subscriptionId String?
+  subscription    Subscription?    @relation(fields: [subscriptionId], references: [id])
+  @@index([cardId, status, createdAt])
+  @@index([fundingId, createdAt])
+}
+
+model Authorization {
+  paymentId String @id
+  payment   PaymentRequest @relation(fields: [paymentId], references: [id])
+  amount    Int
+  createdAt DateTime @default(now())
+}
+
+model Transaction {
+  id        BigInt        @id @default(autoincrement())
+  paymentId String
+  payment   PaymentRequest @relation(fields: [paymentId], references: [id])
+  status    String
+  reason    String?
+  createdAt DateTime      @default(now())
+  @@index([paymentId, id])
+}
+
+model Refund {
+  id             String        @id
+  idempotencyKey String        @unique
+  paymentId      String
+  payment        PaymentRequest @relation(fields: [paymentId], references: [id])
+  amount         Int
+  status         RefundStatus
+  providerStatus String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  @@index([paymentId, status])
+}
+
+model Subscription {
+  id         String    @id @default(uuid())
+  name       String
+  cardId     String
+  card       VirtualPaymentIdentity @relation(fields: [cardId], references: [id])
+  merchantId String
+  merchant   MerchantProfile @relation(fields: [merchantId], references: [id])
+  amount     Int
+  currency   String
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  payments   PaymentRequest[]
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  message   String
+  createdAt DateTime @default(now())
+  readAt    DateTime?
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  event     String
+  subject   String?
+  createdAt DateTime @default(now())
+}
+
+model ConnectorConfiguration {
+  id          String   @id
+  merchantId  String
+  profileId   String
+  connectorId String
+  secret      String
+  createdAt   DateTime @default(now())
+}

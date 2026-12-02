@@ -1,0 +1,41 @@
+{
+  "hyperswitch": {
+    "url": "https://github.com/juspay/hyperswitch",
+    "release": "v1.131.0",
+    "commit": "6eaaaa2f42831ffe57931a3ab175397a24afb413",
+    "license": "Apache-2.0",
+    "routerImage": "docker.juspay.io/juspaydotin/hyperswitch-router@sha256:4d303cce107049653d129b9ebadef83ee64c4b5342d65400e3fc19624d9a594b"
+  },
+  "hyperswitch-suite": {
+    "url": "https://github.com/juspay/hyperswitch-suite",
+    "release": "v1.25",
+    "license": "Apache-2.0",
+    "role": "Compatibility and deployment reference"
+  },
+  "hyperswitch-card-vault": {
+    "url": "https://github.com/juspay/hyperswitch-card-vault",
+    "release": "v0.9.0",
+    "commit": "7e3c2ff0e466a0a703d11d67f583dcfa09e7e0e8",
+    "license": "Apache-2.0",
+    "image": "docker.juspay.io/juspaydotin/hyperswitch-card-vault:v0.9.0",
+    "role": "Integration candidate"
+  },
+  "hyperswitch-encryption-service": {
+    "url": "https://github.com/juspay/hyperswitch-encryption-service",
+    "release": "v0.1.14",
+    "commit": "18423c5864676604a226e18ea3fff433224b3010",
+    "license": "Apache-2.0",
+    "image": "docker.juspay.io/juspaydotin/hyperswitch-encryption-service:v0.1.14",
+    "role": "Integration candidate"
+  },
+  "hyperswitch-docs": {
+    "url": "https://github.com/juspay/hyperswitch-docs",
+    "commit": "6b4306d2f722da7dad938c8bf3bf4506fa75d689",
+    "license": "Unspecified by GitHub and no LICENSE file found",
+    "role": "Linked reference"
+  },
+  "superposition": {
+    "image": "ghcr.io/juspay/superposition-demo:0.113.0@sha256:51f3a310016879b7419ab64e6b6dbc81c739cdf5985f8f4cc19ba6f9384b2c6d",
+    "role": "Router configuration"
+  }
+}

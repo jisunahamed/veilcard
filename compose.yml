@@ -1,0 +1,164 @@
+name: veilcard
+services:
+  engine-db:
+    image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    environment:
+      POSTGRES_DB: hyperswitch_db
+      POSTGRES_USER: db_user
+      POSTGRES_PASSWORD: ${HYPER_DB_PASSWORD:?}
+    volumes: [engine-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U db_user -d hyperswitch_db']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [engine]
+  redis-standalone:
+    image: redis:7.4-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
+    command: [redis-server, --appendonly, 'yes']
+    volumes: [engine-redis:/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [engine]
+  engine-migrate:
+    image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    depends_on:
+      engine-db: {condition: service_healthy}
+    environment:
+      PGHOST: engine-db
+      PGUSER: db_user
+      PGDATABASE: hyperswitch_db
+      PGPASSWORD: ${HYPER_DB_PASSWORD:?}
+    volumes:
+      - ./.upstream/hyperswitch/migrations:/migrations:ro
+      - ./infra/migrate-engine.sh:/migrate-engine.sh:ro
+      - ./infra/engine-config.sql:/wallet-engine-config.sql:ro
+    entrypoint: [sh, /migrate-engine.sh]
+    networks: [engine]
+  superposition:
+    image: ghcr.io/juspay/superposition-demo:0.113.0@sha256:51f3a310016879b7419ab64e6b6dbc81c739cdf5985f8f4cc19ba6f9384b2c6d
+    environment:
+      API_HOSTNAME: http://superposition:8080
+      REDIS_URL: redis://redis-standalone:6379
+    depends_on:
+      redis-standalone: {condition: service_healthy}
+    networks: [engine]
+  superposition-init:
+    build:
+      context: ./infra
+      dockerfile: Superposition.Dockerfile
+    depends_on:
+      superposition: {condition: service_started}
+    environment:
+      SUPERPOSITION_URL: http://superposition:8080
+      SEED_FILE: /seed.toml
+      WORKSPACE_ID: dev
+      ORG_ID: localorg
+      HYPER_SEED_MODE: ${HYPER_SEED_MODE:-local}
+    volumes:
+      - ./.upstream/hyperswitch/config/superposition_seed.toml:/seed.toml:ro
+      - ./.upstream/hyperswitch/scripts/seed_superposition.sh:/seed_superposition.sh:ro
+      - ./infra/seed-engine.sh:/seed-engine.sh:ro
+      - ./infra/seed-local.jq:/seed-local.jq:ro
+    command: [sh, /seed-engine.sh]
+    networks: [engine]
+  hyperswitch:
+    image: ${HYPERSWITCH_ROUTER_IMAGE:-docker.juspay.io/juspaydotin/hyperswitch-router@sha256:4d303cce107049653d129b9ebadef83ee64c4b5342d65400e3fc19624d9a594b}
+    command: [/local/bin/router, -f, /local/config/docker_compose.toml]
+    environment:
+      ROUTER__MASTER_DATABASE__HOST: engine-db
+      ROUTER__MASTER_DATABASE__PASSWORD: ${HYPER_DB_PASSWORD:?}
+      ROUTER__REPLICA_DATABASE__HOST: engine-db
+      ROUTER__REPLICA_DATABASE__PASSWORD: ${HYPER_DB_PASSWORD:?}
+      ROUTER__ACCOUNTS_DATABASE__HOST: engine-db
+      ROUTER__ACCOUNTS_DATABASE__PASSWORD: ${HYPER_DB_PASSWORD:?}
+      ROUTER__GLOBAL_DATABASE__HOST: engine-db
+      ROUTER__GLOBAL_DATABASE__PASSWORD: ${HYPER_DB_PASSWORD:?}
+      ROUTER__SECRETS__ADMIN_API_KEY: ${HYPER_ADMIN_KEY:?}
+      ROUTER__SECRETS__MASTER_ENC_KEY: ${HYPER_MASTER_KEY:?}
+      ROUTER__SECRETS__JWT_SECRET: ${HYPER_JWT_SECRET:?}
+      ROUTER__API_KEYS__HASH_KEY: ${HYPER_HASH_KEY:?}
+      ROUTER__LOG__CONSOLE__LEVEL: WARN
+      ROUTER__LOG__TELEMETRY__METRICS_ENABLED: 'false'
+      ROUTER__SUPERPOSITION__BACKUP_FILE_PATH: /local/config/superposition_seed.toml
+      ROUTER__USER__SIGNUP_DISABLED: 'true'
+      ROUTER__DUMMY_CONNECTOR__DEFAULT_RETURN_URL: ${WALLET_ORIGIN:?}/merchant
+      ROUTER__MULTITENANCY__TENANTS__PUBLIC__BASE_URL: ${WALLET_ORIGIN:?}
+    depends_on:
+      engine-migrate: {condition: service_completed_successfully}
+      redis-standalone: {condition: service_healthy}
+      superposition-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, curl, --fail, http://localhost:8080/health]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - ./.upstream/hyperswitch/config:/local/config:ro
+      - ./.upstream/hyperswitch/files:/local/bin/files:ro
+    networks: [engine]
+  wallet-db:
+    image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    environment:
+      POSTGRES_DB: veilcard
+      POSTGRES_USER: veilcard
+      POSTGRES_PASSWORD: ${WALLET_DB_PASSWORD:?}
+    volumes: [wallet-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U veilcard -d veilcard']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [wallet]
+  wallet-redis:
+    image: redis:7.4-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [wallet]
+  api:
+    build: .
+    image: veilcard-wallet:0.1.0
+    command: [sh, -c, 'npm run db:deploy && node dist/main.js']
+    environment:
+      DATABASE_URL: postgresql://veilcard:${WALLET_DB_PASSWORD:?}@wallet-db:5432/veilcard
+      REDIS_URL: redis://wallet-redis:6379
+      HYPER_URL: http://hyperswitch:8080
+      HYPER_ADMIN_KEY: ${HYPER_ADMIN_KEY:?}
+      WALLET_ORIGIN: ${WALLET_ORIGIN:?}
+      WALLET_ENCRYPTION_KEY: ${WALLET_ENCRYPTION_KEY:?}
+      WALLET_BOOTSTRAP_TOKEN: ${WALLET_BOOTSTRAP_TOKEN:?}
+    depends_on:
+      wallet-db: {condition: service_healthy}
+      wallet-redis: {condition: service_healthy}
+    networks: [wallet, engine, proxy]
+    restart: unless-stopped
+  web:
+    image: veilcard-wallet:0.1.0
+    pull_policy: never
+    command: [npm, start]
+    networks: [proxy]
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    ports: ['127.0.0.1:8443:8443']
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [api, web]
+    networks: [proxy]
+    restart: unless-stopped
+networks:
+  engine: {internal: true}
+  wallet: {internal: true}
+  proxy: {}
+volumes:
+  engine-db: {}
+  engine-redis: {}
+  wallet-db: {}
+  caddy: {}
