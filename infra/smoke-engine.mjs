@@ -12,7 +12,10 @@ assert.ok(admin, "Load HYPER_ADMIN_KEY from .env");
 async function request(path, key, body) {
   const response = await fetch(new URL(path, root), {
     method: body ? "POST" : "GET", signal: AbortSignal.timeout(20_000), redirect: "error",
-    headers: { ...(key && { "api-key": key }), ...(body && { "Content-Type": "application/json" }) },
+    headers: {
+      ...(key === admin ? { Authorization: `admin-api-key=${key}` } : key && { "api-key": key }),
+      ...(body && { "Content-Type": "application/json" }),
+    },
     body: body && JSON.stringify(body),
   });
   const raw = await response.text();
@@ -29,13 +32,13 @@ for (let attempt = 1; ; attempt++) {
 }
 console.log("Hyperswitch health HTTP 200");
 await request("/accounts", admin, { merchant_id: merchant, merchant_name: "VeilCard Smoke" });
-const [profile] = await request(`/account/${merchant}/business_profile`, admin);
-const connector = await request(`/account/${merchant}/connectors`, admin, {
+const { api_key: key } = await request(`/api_keys/${merchant}`, admin, { name: "VeilCard smoke key", expiration: "never" });
+const [profile] = await request(`/account/${merchant}/business_profile`, key);
+const connector = await request(`/account/${merchant}/connectors`, key, {
   profile_id: profile.profile_id, connector_type: "payment_processor", connector_name: "fauxpay",
   connector_account_details: { auth_type: "HeaderKey", api_key: "dummy-auth" }, test_mode: true, disabled: false,
 });
 assert.equal(connector.connector_name, "fauxpay");
-const { api_key: key } = await request(`/api_keys/${merchant}`, admin, { name: "VeilCard smoke key", expiration: "never" });
 console.log("Fauxpay connector initialized");
 const paymentId = `pay_smoke${suffix}`;
 const created = await request("/payments", key, { payment_id: paymentId, amount: 750, currency: "USD",

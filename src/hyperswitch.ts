@@ -69,7 +69,10 @@ export class Hyperswitch implements PaymentProcessor {
   private async request(path: string, key?: string, body?: object): Promise<unknown> {
     const response = await fetch(new URL(path, this.url), {
       method: body ? "POST" : "GET",
-      headers: { ...(key && { "api-key": key }), ...(body && { "Content-Type": "application/json" }) },
+      headers: {
+        ...(key === this.admin ? { Authorization: `admin-api-key=${key}` } : key && { "api-key": key }),
+        ...(body && { "Content-Type": "application/json" }),
+      },
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(12_000), redirect: "error",
     });
@@ -92,17 +95,20 @@ export class Hyperswitch implements PaymentProcessor {
     } catch (error) {
       if (!(error instanceof ConnectorError) || ![400, 409].includes(error.http)) throw error;
     }
+    const key = z.object({ api_key: z.string() }).parse(await this.request(`/api_keys/${merchantId}`, this.admin, {
+      name: "VeilCard sandbox", expiration: "never",
+    }));
     const profiles = z.array(z.object({ profile_id: z.string() })).parse(
-      await this.request(`/account/${merchantId}/business_profile`, this.admin),
+      await this.request(`/account/${merchantId}/business_profile`, key.api_key),
     );
     const profileId = profiles[0]?.profile_id;
     if (!profileId) throw new Error("Hyperswitch merchant has no business profile");
     const connectorSchema = z.object({
       connector_name: z.string(), merchant_connector_id: z.string(), profile_id: z.string().nullish(),
     });
-    const installed = z.array(connectorSchema).parse(await this.request(`/account/${merchantId}/connectors`, this.admin));
+    const installed = z.array(connectorSchema).parse(await this.request(`/account/${merchantId}/connectors`, key.api_key));
     const connector = installed.find(item => item.connector_name === "fauxpay" && item.profile_id === profileId) ??
-      connectorSchema.parse(await this.request(`/account/${merchantId}/connectors`, this.admin, {
+      connectorSchema.parse(await this.request(`/account/${merchantId}/connectors`, key.api_key, {
         connector_type: "payment_processor",
         connector_name: "fauxpay",
         connector_account_details: { auth_type: "HeaderKey", api_key: "dummy-auth" },
@@ -114,9 +120,6 @@ export class Hyperswitch implements PaymentProcessor {
           payment_method_types: [{ payment_method_type: "credit", card_networks: ["Visa", "Mastercard", "AmericanExpress", "Discover"] }],
         }],
       }));
-    const key = z.object({ api_key: z.string() }).parse(await this.request(`/api_keys/${merchantId}`, this.admin, {
-      name: "VeilCard sandbox", expiration: "never",
-    }));
     await this.db.$transaction([
       this.db.connectorConfiguration.create({ data: { id: "fauxpay", merchantId, profileId,
         connectorId: connector.merchant_connector_id, secret: this.box.seal(key.api_key, "connector:fauxpay") } }),
