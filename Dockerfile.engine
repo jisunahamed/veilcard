@@ -2,7 +2,7 @@ FROM debian:trixie-slim AS source
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN git -c advice.detachedHead=false clone --depth 1 --branch v1.131.0 https://github.com/juspay/hyperswitch.git /upstream && test "$(git -C /upstream rev-parse HEAD)" = 6eaaaa2f42831ffe57931a3ab175397a24afb413
 
-FROM docker.juspay.io/juspaydotin/hyperswitch-router@sha256:4d303cce107049653d129b9ebadef83ee64c4b5342d65400e3fc19624d9a594b
+FROM docker.io/juspaydotin/hyperswitch-router@sha256:4d303cce107049653d129b9ebadef83ee64c4b5342d65400e3fc19624d9a594b
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends bash curl postgresql-client && rm -rf /var/lib/apt/lists/*
 COPY --from=source /upstream/config /local/config

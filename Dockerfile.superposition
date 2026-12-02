@@ -1,0 +1,14 @@
+FROM debian:trixie-slim AS source
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN git -c advice.detachedHead=false clone --depth 1 --branch v1.131.0 https://github.com/juspay/hyperswitch.git /upstream && test "$(git -C /upstream rev-parse HEAD)" = 6eaaaa2f42831ffe57931a3ab175397a24afb413
+
+FROM ghcr.io/juspay/superposition-demo:0.113.0@sha256:51f3a310016879b7419ab64e6b6dbc81c739cdf5985f8f4cc19ba6f9384b2c6d
+RUN mv /etc/apt/sources.list.d/pgdg.sources /etc/apt/sources.list.d/pgdg.sources.disabled \
+  && apt-get update && apt-get install -y --no-install-recommends jq && rm -rf /var/lib/apt/lists/*
+COPY --from=source /upstream/config/superposition_seed.toml /seed.toml
+COPY --from=source /upstream/scripts/seed_superposition.sh /seed_superposition.sh
+COPY infra/seed-engine.sh /seed-engine.sh
+COPY infra/seed-local.jq /seed-local.jq
+COPY infra/railway/run-superposition.sh /run-superposition.sh
+EXPOSE 8080
+CMD ["sh", "/run-superposition.sh"]
